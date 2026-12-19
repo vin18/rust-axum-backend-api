@@ -1,5 +1,33 @@
-use axum::{Router, routing::get, extract::{Path, Query}}; 
+use axum::{
+    Router, 
+    routing::get, 
+    extract::{Path, Query}, 
+    Json,
+    http::StatusCode
+}; 
 use std::collections::HashMap;
+use serde::{Serialize, Deserialize};
+
+#[derive(Serialize, Clone)]
+struct Task {
+    id: u32,
+    title: String,
+    done: bool
+}
+
+#[derive(Deserialize)]
+struct CreateTask {
+    title: String,
+    done: bool
+}
+
+fn seed_tasks() -> Vec<Task> {
+    vec![
+        Task { id: 1, title: "Task 1".to_string(), done: false },
+        Task { id: 2, title: "Task 2".to_string(), done: true },
+        Task { id: 3, title: "Task 3".to_string(), done: false },
+    ]
+}
 
 #[tokio::main]
 async fn main() {
@@ -22,18 +50,26 @@ async fn handler() -> &'static str {
     "Hello, World!"
 }
 
-async fn list_tasks(Query(params): Query<HashMap<String, String>>) -> String {
-    let filter = params
-        .get("done")
-        .map(|s| s.as_str())
-        .unwrap_or("everything");
-    format!("Listing tasks with filter: {}", filter)
+async fn list_tasks() -> Json<Vec<Task>> {
+    let tasks = seed_tasks();
+    Json(tasks)
+    
 }
 
-async fn get_task(Path(id): Path<u32>) -> String {
-    format!("Getting task with id: {}", id)
+async fn get_task(Path(id): Path<u32>) -> Result<Json<Task>, StatusCode> {
+    let tasks = seed_tasks();
+    tasks
+        .into_iter()
+        .find(|task| task.id == id)
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
 }
 
-async fn create_task() -> &'static str {
-    "Creating task"
+async fn create_task(Json(payload): Json<CreateTask>) -> (StatusCode, Json<Task>) {
+    let task = Task {
+        id: 99,
+        title: payload.title,
+        done: payload.done,
+    };
+    (StatusCode::CREATED, Json(task))
 }
